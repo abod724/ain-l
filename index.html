@@ -754,10 +754,14 @@ const الكلمات_المحجوزة = new Set([
 ]);
 function tokenize(code) {
   code = تحويل_الأرقام_للإنجليزية(code);
+  if (code.length > 50000) throw new Error('الكود طويل جداً');
   const tokens = [];
+  let نهاية_الرمز = 0;
   const regex = /\s*(#[^\n]*|\/\/[^\n]*|==|!=|>=|<=|[=<>+\-*/%(){}\[\],،!]|"[^"]*"|'[^']*'|[\p{L}_][\p{L}\p{N}_]*|\d+(?:\.\d+)?)/gu;
   let m;
   while ((m = regex.exec(code)) !== null) {
+    if (code.slice(نهاية_الرمز, m.index).trim()) throw new Error('رمز غير معروف قرب الموضع ' + (نهاية_الرمز + 1));
+    نهاية_الرمز = regex.lastIndex;
     let value = m[1];
     if (value.startsWith('#') || value.startsWith('//')) continue;
     let type = 'معرف';
@@ -767,6 +771,7 @@ function tokenize(code) {
     else if (/^[=<>+\-*/%(){}\[\],،!]/.test(value)) type = 'رمز';
     tokens.push({ type, value });
   }
+  if (code.slice(نهاية_الرمز).trim()) throw new Error('رمز غير معروف في نهاية الكود');
   tokens.push({ type: 'نهاية', value: '' });
   return tokens;
 }
@@ -805,7 +810,7 @@ function parse(tokens) {
   function parseWhile() { consume(); expect('('); const c = parseExpression(); expect(')'); return { type: 'بينما', cond: c, block: parseBlock() }; }
   function parseRepeat() {
     consume();
-    if (peek().type === 'معرف' && peek(1).value === 'من') { const n = consume().value; consume(); const f = parseExpression(); consume(); const t = parseExpression(); return { type: 'كرر_من_إلى', name: n, from: f, to: t, block: parseBlock() }; }
+    if (peek().type === 'معرف' && peek(1).value === 'من') { const n = consume().value; consume(); const f = parseExpression(); expect('إلى'); const t = parseExpression(); return { type: 'كرر_من_إلى', name: n, from: f, to: t, block: parseBlock() }; }
     return { type: 'كرر', count: parseExpression(), block: parseBlock() };
   }
   function parseFunc() { consume(); const n = consume().value; expect('('); const p = []; while (peek().value !== ')') { p.push(consume().value); if (peek().value === ',' || peek().value === '،') consume(); else break; } expect(')'); return { type: 'دالة', name: n, params: p, block: parseBlock() }; }
@@ -834,11 +839,24 @@ function parse(tokens) {
 
 function تنفيذ(ast, طباعة) {
   const صندوق = document.getElementById('مخرجات_الويب');
-  const بيئة_عالمية = {};
-  const دوال = {};
+  const بيئة_عالمية = Object.create(null);
+  const دوال = Object.create(null);
+  let خطوات = 0, عمق = 0, حجم_الناتج = 0, عناصر = 0;
+  const حد_الوقت = performance.now() + 1500;
+  function تحقق_التنفيذ() {
+    if (++خطوات > 100000 || performance.now() > حد_الوقت) throw new Error('تم إيقاف التنفيذ لتجاوز الحد المسموح');
+  }
+  function رابط_آمن(رابط) {
+    const نص = String(رابط).trim();
+    let عنوان;
+    try { عنوان = new URL(نص, document.baseURI); } catch { throw new Error('رابط غير صالح'); }
+    if (!['http:', 'https:'].includes(عنوان.protocol) || عنوان.username || عنوان.password) throw new Error('نوع الرابط غير مسموح');
+    return عنوان.href;
+  }
   const تنسيق = v => { if (v === null || v === undefined) return ''; if (typeof v === 'boolean') return v ? 'صحيح' : 'خطأ'; if (Array.isArray(v)) return '[' + v.map(تنسيق).join('، ') + ']'; return String(v); };
 
   function قيمة(عقدة, بيئة) {
+    تحقق_التنفيذ();
     if (!عقدة) return null;
     switch (عقدة.type) {
       case 'رقم': case 'نص': return عقدة.val;
@@ -865,7 +883,7 @@ function تنفيذ(ast, طباعة) {
         const name = عقدة.callee.name;
         const args = عقدة.args.map(a => قيمة(a, بيئة));
         if (دوال[name]) return استدعاء_دالة(دوال[name], args);
-        if (المكتبات[name]) return المكتبات[name](...args);
+        if (Object.prototype.hasOwnProperty.call(المكتبات, name)) return المكتبات[name](...args);
         throw new Error(`دالة غير معرّفة: ${name}`);
       }
     }
@@ -873,25 +891,28 @@ function تنفيذ(ast, طباعة) {
   }
 
   function استدعاء_دالة(دالة, args) {
-    const بيئة_محلية = {};
+    if (++عمق > 100) throw new Error('تم تجاوز عمق استدعاء الدوال');
+    const بيئة_محلية = Object.create(null);
     دالة.params.forEach((p, i) => { بيئة_محلية[p] = args[i] ?? null; });
     try { for (const s of دالة.block.body) نفّذ_عقدة(s, بيئة_محلية); }
     catch (e) { if (e && e.__إرجع) return e.value; throw e; }
+    finally { عمق--; }
     return null;
   }
 
   function نفّذ_عقدة(عقدة, بيئة) {
+    تحقق_التنفيذ();
     if (!عقدة) return;
     switch (عقدة.type) {
       case 'برنامج': for (const s of عقدة.body) نفّذ_عقدة(s, بيئة_عالمية); break;
       case 'كتلة': for (const s of عقدة.body) نفّذ_عقدة(s, بيئة); break;
       case 'متغير': بيئة[عقدة.name] = عقدة.val ? قيمة(عقدة.val, بيئة) : null; break;
       case 'تعبير': قيمة(عقدة.expr, بيئة); break;
-      case 'طباعة': طباعة(تحويل_الأرقام_للعربية(تنسيق(قيمة(عقدة.expr, بيئة)))); break;
+      case 'طباعة': { const نص = تحويل_الأرقام_للعربية(تنسيق(قيمة(عقدة.expr, بيئة))); حجم_الناتج += نص.length + 1; if (حجم_الناتج > 100000) throw new Error('تم تجاوز حجم الناتج المسموح'); طباعة(نص); break; }
       case 'شرط': if (قيمة(عقدة.cond, بيئة)) نفّذ_عقدة(عقدة.block, بيئة); else if (عقدة.alt) نفّذ_عقدة(عقدة.alt, بيئة); break;
       case 'بينما': { let ح = 0; while (قيمة(عقدة.cond, بيئة)) { نفّذ_عقدة(عقدة.block, بيئة); if (++ح > 100000) throw new Error('حلقة لا نهائية'); } break; }
-      case 'كرر': { const n = Number(قيمة(عقدة.count, بيئة)); if (!Number.isFinite(n) || n < 0) throw new Error('عدد تكرارات غير صحيح'); for (let i = 0; i < n; i++) نفّذ_عقدة(عقدة.block, بيئة); break; }
-      case 'كرر_من_إلى': { const from = Number(قيمة(عقدة.from, بيئة)); const to = Number(قيمة(عقدة.to, بيئة)); for (let i = from; i <= to; i++) { بيئة[عقدة.name] = i; نفّذ_عقدة(عقدة.block, بيئة); } break; }
+      case 'كرر': { const n = Number(قيمة(عقدة.count, بيئة)); if (!Number.isSafeInteger(n) || n < 0 || n > 100000) throw new Error('عدد تكرارات غير صحيح'); for (let i = 0; i < n; i++) نفّذ_عقدة(عقدة.block, بيئة); break; }
+      case 'كرر_من_إلى': { const from = Number(قيمة(عقدة.from, بيئة)); const to = Number(قيمة(عقدة.to, بيئة)); if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || to - from > 100000) throw new Error('حدود التكرار غير صحيحة'); for (let i = from; i <= to; i++) { بيئة[عقدة.name] = i; نفّذ_عقدة(عقدة.block, بيئة); } break; }
       case 'دالة': دوال[عقدة.name] = { params: عقدة.params, block: عقدة.block }; break;
       case 'إرجع': throw { __إرجع: true, value: عقدة.expr ? قيمة(عقدة.expr, بيئة) : null };
       case 'استدعاء_صفحة': صفحة(عقدة, بيئة); break;
@@ -899,14 +920,15 @@ function تنفيذ(ast, طباعة) {
   }
 
   function صفحة(عقدة, بيئة) {
+    if (++عناصر > 500) throw new Error('تم تجاوز عدد عناصر الصفحة المسموح');
     const ق = عقدة.args.map(a => قيمة(a, بيئة));
     switch (عقدة.name) {
       case 'أضف_نص': { const p = document.createElement('p'); p.textContent = تحويل_الأرقام_للعربية(ق.join('')); صندوق.appendChild(p); break; }
       case 'أضف_عنوان': { const h = document.createElement('h3'); h.textContent = تحويل_الأرقام_للعربية(ق.join('')); صندوق.appendChild(h); break; }
       case 'غير_اللون': document.body.style.backgroundColor = String(ق[0] || '#f0f0f0'); break;
-      case 'أضف_زر': { const z = document.createElement('a'); z.href = String(ق[1] || '#'); z.target = '_blank'; z.rel = 'noopener'; z.className = 'زر-عين'; z.textContent = String(ق[0] || 'زر'); صندوق.appendChild(z); break; }
-      case 'أضف_رابط': { const l = document.createElement('a'); l.href = String(ق[1] || '#'); l.target = '_blank'; l.rel = 'noopener'; l.textContent = String(ق[0] || 'رابط'); صندوق.appendChild(document.createElement('br')); صندوق.appendChild(l); break; }
-      case 'أضف_صورة': { const i = document.createElement('img'); i.src = String(ق[0] || ''); i.alt = String(ق[1] || 'صورة'); i.title = i.alt; صندوق.appendChild(i); break; }
+      case 'أضف_زر': { const z = document.createElement('a'); z.href = رابط_آمن(ق[1] || '#'); z.target = '_blank'; z.rel = 'noopener'; z.className = 'زر-عين'; z.textContent = String(ق[0] || 'زر'); صندوق.appendChild(z); break; }
+      case 'أضف_رابط': { const l = document.createElement('a'); l.href = رابط_آمن(ق[1] || '#'); l.target = '_blank'; l.rel = 'noopener'; l.textContent = String(ق[0] || 'رابط'); صندوق.appendChild(document.createElement('br')); صندوق.appendChild(l); break; }
+      case 'أضف_صورة': { const i = document.createElement('img'); i.src = رابط_آمن(ق[0] || ''); i.referrerPolicy = 'no-referrer'; i.alt = String(ق[1] || 'صورة'); i.title = i.alt; صندوق.appendChild(i); break; }
       case 'عيّن_الخط': { صندوق.style.fontFamily = String(ق[0] || 'Tahoma'); صندوق.style.fontSize = ق[1] ? Number(ق[1]) + 'px' : '16px'; break; }
     }
   }
