@@ -133,6 +133,44 @@
     margin: 10px 0;
     white-space: pre;
   }
+
+  /* Compact editor controls — no external assets. */
+  body { padding-bottom: 24px; }
+  #قسم_المحرر h1 { font-size: 24px; margin: 8px 0; }
+  #قسم_المحرر .hint { margin: 6px 0 12px; line-height: 1.6; }
+  #كود_عين { display: block; height: 245px; min-height: 145px; resize: vertical; border-radius: 12px; padding: 12px; font-size: 15px; }
+  #قسم_المحرر .أزرار { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
+  #قسم_المحرر .زر-تحكم { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin: 0; padding: 8px 9px; border: 1px solid #d7dde3; border-radius: 11px; background: #fff; color: #334155; font: 600 13px Tahoma, sans-serif; white-space: nowrap; transition: background .15s, transform .15s; }
+  #قسم_المحرر .زر-تحكم svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #قسم_المحرر .زر-تحكم:hover { background: #f1f5f9; }
+  #قسم_المحرر .زر-تحكم:active { transform: scale(.97); }
+  #قسم_المحرر .زر-تحكم:focus-visible, #قسم_المحرر summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+  #قسم_المحرر .زر-تشغيل { background: #075eb5; border-color: #075eb5; color: white; }
+  #قسم_المحرر .زر-تشغيل:hover { background: #084e96; }
+  #قسم_المحرر .زر-حفظ { background: #fff8df; border-color: #ead6a0; color: #805600; }
+  #قسم_المحرر .زر-مسح { color: #b42332; border-color: #f0c6ca; background: #fff7f8; }
+  #قسم_المحرر .زر-نسخ { color: #176536; border-color: #b7ddc7; background: #f0faf4; }
+  .رأس-الناتج { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 8px 0 6px; }
+  .رأس-الناتج h2 { font-size: 16px; margin: 0; }
+  .أزرار-الناتج { display: flex; flex-wrap: wrap; gap: 6px; }
+  #قسم_المحرر .أزرار-الناتج .زر-تحكم { padding: 6px 9px; min-height: 44px; }
+  #قسم_المحرر #الناتج { margin: 0; min-height: 54px; max-height: 240px; overflow: auto; overflow-wrap: anywhere; border-radius: 11px; line-height: 1.65; }
+  .طي-المعاينة { margin-top: 12px; border: 1px solid #d7dde3; border-radius: 11px; background: #fff; }
+  .طي-المعاينة summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 10px 12px; font-size: 14px; font-weight: bold; color: #334155; }
+  .طي-المعاينة summary::-webkit-details-marker { display: none; }
+  .طي-المعاينة summary svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .15s; }
+  .طي-المعاينة[open] summary svg { transform: rotate(180deg); }
+  #قسم_المحرر #مخرجات_الويب { margin: 0 10px 10px; min-height: 65px; border-radius: 9px; }
+  @media (max-width: 600px) {
+    body { padding: 12px; padding-bottom: 20px; }
+    .شريط-التنقل { padding: 8px 10px; margin-bottom: 12px; gap: 6px; }
+    #قسم_المحرر .زر-تحكم { font-size: 12px; padding-inline: 5px; gap: 4px; }
+    #قسم_المحرر .أزرار { gap: 5px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #قسم_المحرر .زر-تحكم, .طي-المعاينة summary svg { transition: none; }
+  }
+
 </style>
 </head>
 <body>
@@ -194,18 +232,23 @@
 اطبع("✅ تم")</textarea>
 
     <div class="أزرار">
-      <button class="btn-primary" onclick="شغل()">▶ تشغيل</button>
-      <button class="btn-warning" onclick="احفظ()">💾 حفظ الكود</button>
-      <button class="btn-success" onclick="انسخ()">📋 نسخ الناتج</button>
-      <button class="btn-danger" onclick="امسح_الكود()">🗑️ مسح الكود</button>
-      <button class="btn-danger" onclick="امسح_الناتج()">🧹 مسح الناتج</button>
+      <button type="button" class="زر-تحكم زر-تشغيل" onclick="شغل()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg><span>تشغيل</span></button>
+      <button type="button" class="زر-تحكم زر-حفظ" onclick="احفظ()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/></svg><span>حفظ الكود</span></button>
+      <button type="button" class="زر-تحكم زر-مسح" onclick="امسح_الكود()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg><span>مسح الكود</span></button>
     </div>
-
-    <h2>📟 الناتج:</h2>
+    <div class="رأس-الناتج">
+      <h2>الناتج</h2>
+      <div class="أزرار-الناتج">
+        <button type="button" class="زر-تحكم زر-نسخ" onclick="انسخ()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>نسخ الناتج</span></button>
+        <button type="button" class="زر-تحكم زر-مسح" onclick="امسح_الناتج()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg><span>مسح الناتج</span></button>
+      </div>
+    </div>
     <div id="الناتج"></div>
 
-    <h2>🖥️ معاينة الصفحة:</h2>
-    <div id="مخرجات_الويب"></div>
+    <details class="طي-المعاينة">
+      <summary>معاينة الصفحة <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div id="مخرجات_الويب"></div>
+    </details>
   </div>
 
   <div id="قسم_التعلم" class="قسم">
