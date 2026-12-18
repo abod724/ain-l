@@ -802,7 +802,7 @@ function tokenize(code) {
   if (code.length > 50000) throw new Error('الكود طويل جداً');
   const tokens = [];
   let نهاية_الرمز = 0;
-  const regex = /\s*(#[^\n]*|\/\/[^\n]*|==|!=|>=|<=|[=<>+\-*/%(){}\[\],،!]|"[^"]*"|'[^']*'|[\p{L}_][\p{L}\p{N}_]*|\d+(?:\.\d+)?)/gu;
+  const regex = /\s*(#[^\n]*|\/\/[^\n]*|==|!=|>=|<=|[=<>+\-*/%(){}\[\],،!]|"[^"]*"|'[^']*'|[\p{L}_][\p{L}\p{M}\p{N}_]*|\d+(?:\.\d+)?)/gu;
   let m;
   while ((m = regex.exec(code)) !== null) {
     if (code.slice(نهاية_الرمز, m.index).trim()) throw new Error('رمز غير معروف قرب الموضع ' + (نهاية_الرمز + 1));
